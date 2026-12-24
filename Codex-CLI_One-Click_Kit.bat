@@ -24,6 +24,8 @@ REM CODEX_HOME 은 Codex 가 직접 읽는 값이라 키트가 만들거나 바꾸지 않습니다.
 REM 아래 CXHOME 은 화면 안내용 위치일 뿐입니다.
 set "CXHOME=%USERPROFILE%\.codex"
 set "KITDATA=%LOCALAPPDATA%\codex-cli-one-click-kit"
+REM 설정을 저장하지 못한 경우에만 이번 실행 동안 고른 모드를 담아 둡니다.
+set "KIT_SESSION_MODE="
 
 REM === npm 전역 설치 경로를 PATH 에 추가 (codex 명령 인식용) ===
 set "NPM_GLOBAL=%APPDATA%\npm"
@@ -134,9 +136,9 @@ call :ENSURE
 if errorlevel 1 goto MENU
 call :GET_LASTDIR
 cd /d "!LAUNCHDIR!" 2>nul
-call :SAVE_LASTDIR
 cls
 echo   폴더 : !CD!
+call :SAVE_LASTDIR
 call :START_CODEX
 pause
 goto MENU
@@ -230,9 +232,9 @@ if errorlevel 1 (
     pause
     goto MENU
 )
-call :SAVE_LASTDIR
 cls
 echo   폴더 : !CD!
+call :SAVE_LASTDIR
 call :START_CODEX
 pause
 goto MENU
@@ -247,7 +249,7 @@ echo               모드 바꾸기
 echo ============================================
 call :ASK_MODE
 echo.
-echo   [OK] 정했습니다. 다음 시작부터 적용됩니다.
+if not defined KIT_SESSION_MODE echo   [OK] 정했습니다. 다음 시작부터 적용됩니다.
 pause
 goto MENU
 
@@ -276,7 +278,7 @@ echo ============================================
 echo   명령 : npm install -g @openai/codex@latest
 echo.
 call npm install -g @openai/codex@latest
-if errorlevel 1 (
+if not "!errorlevel!"=="0" (
     echo.
     echo   [X] 업데이트 실패. 인터넷 연결을 확인하세요.
 ) else (
@@ -319,7 +321,7 @@ echo.
 if /i "!DELCFG!"=="y" call :DO_LOGOUT
 echo   제거 중...
 call npm uninstall -g @openai/codex
-if errorlevel 1 (
+if not "!errorlevel!"=="0" (
     echo.
     echo   [X] 제거에 실패했습니다. 켜져 있는 Codex 를 모두 끄고 다시 시도해 주세요.
 ) else (
@@ -342,7 +344,7 @@ if errorlevel 1 (
     exit /b 0
 )
 call codex logout
-if errorlevel 1 (echo   [X] 로그아웃에 실패했습니다.) else (echo   [OK] 로그아웃했습니다.)
+if not "!errorlevel!"=="0" (echo   [X] 로그아웃에 실패했습니다.) else (echo   [OK] 로그아웃했습니다.)
 exit /b 0
 
 REM ============================================================
@@ -351,12 +353,18 @@ REM ============================================================
 :DIAGNOSE
 cls
 set "DIAGFILE=!SCRIPT_DIR!진단결과.txt"
-(call :DIAG_BODY) > "!DIAGFILE!" 2>&1
-type "!DIAGFILE!"
+set "DIAGOK="
+(call :DIAG_BODY) > "!DIAGFILE!" 2>&1 && set "DIAGOK=1"
+if defined DIAGOK (type "!DIAGFILE!") else (call :DIAG_BODY 2>&1)
 echo.
 echo ============================================
-echo   진단 결과를 파일로 저장했습니다:
-echo   이 키트 폴더의 진단결과.txt
+if defined DIAGOK (
+    echo   진단 결과를 파일로 저장했습니다:
+    echo   이 키트 폴더의 진단결과.txt
+) else (
+    echo   [X] 진단 결과를 파일로 저장하지 못했습니다.
+    echo   키트 폴더에 진단결과.txt 가 있다면 그것은 예전 내용입니다.
+)
 echo   해결이 안 되면 위 내용을 그대로(또는 화면을 캡처해)
 echo   AI(클로드/챗봇)에게 붙여넣으면 원인 찾기가 쉽습니다.
 echo ============================================
@@ -395,7 +403,7 @@ echo  [모드 직접 지정]
 echo    codex --sandbox read-only         읽기만 ^(파일 안 건드림^)
 echo    codex --sandbox workspace-write   이 폴더와 임시 폴더만 파일 수정
 echo.
-echo  [대화 중] /help  을 입력하면 더 많은 기능을 볼 수 있습니다.
+echo  [대화 중] /  를 입력하면 쓸 수 있는 명령 목록이 나옵니다.
 echo  [끝낼 때] /quit  입력, 또는 Ctrl 키와 C 를 함께 누르세요.
 echo ============================================
 pause
@@ -451,7 +459,7 @@ echo.
 echo   설치 중... 잠시만 기다려 주세요.
 echo.
 call npm install -g @openai/codex
-if errorlevel 1 (
+if not "!errorlevel!"=="0" (
     echo.
     echo   [X] 설치에 실패했습니다. 아래를 확인하세요:
     echo       1. 인터넷 연결 상태
@@ -463,6 +471,14 @@ if errorlevel 1 (
 )
 if exist "!NPM_GLOBAL!" set "PATH=!NPM_GLOBAL!;!PATH!"
 echo.
+where $PATH:codex >nul 2>&1
+if errorlevel 1 (
+    echo   [X] 설치는 끝났지만 codex 명령을 찾지 못했습니다.
+    echo       이 창을 닫았다가 다시 열어 주세요. 계속되면 메뉴 [6] 으로 확인하세요.
+    echo.
+    pause
+    exit /b 1
+)
 echo   [OK] 설치 완료!
 timeout /t 2 >nul
 exit /b 0
@@ -490,6 +506,7 @@ if "!RUNMODE!"=="write" (
     call codex --sandbox workspace-write
 ) else (
     echo   [읽기 전용] 읽기만 합니다. 파일은 만들지 않습니다.
+    echo   * Codex 가 허락을 구하면, 잘 모를 때는 거절하세요. 허락하면 파일이 바뀔 수 있어요.
     echo.
     call codex --sandbox read-only
 )
@@ -518,12 +535,30 @@ if defined WP if /i not "!WP!"=="Y" set "GO="
 exit /b 0
 
 :READ_MODE
-set "RUNMODE="
-if exist "!KITDATA!\mode.txt" set /p RUNMODE=<"!KITDATA!\mode.txt"
-if "!RUNMODE!"=="read" exit /b 0
-if "!RUNMODE!"=="write" exit /b 0
+if defined KIT_SESSION_MODE (
+    set "RUNMODE=!KIT_SESSION_MODE!"
+    exit /b 0
+)
 set "RUNMODE=write"
+if not exist "!KITDATA!\mode.txt" exit /b 0
+REM 파일이 있는데 내용을 알 수 없으면 더 안전한 읽기 전용으로 합니다.
+set "RUNMODE="
+set /p RUNMODE=<"!KITDATA!\mode.txt"
+if "!RUNMODE!"=="write" exit /b 0
+set "RUNMODE=read"
 exit /b 0
+
+REM 저장한 뒤 다시 읽어 확인합니다. 실패하면 이번 실행 동안만 적용합니다.
+:SAVE_MODE
+set "KIT_SESSION_MODE="
+if not exist "!KITDATA!" mkdir "!KITDATA!" 2>nul
+2>nul >"!KITDATA!\mode.txt" echo(!RUNMODE!
+set "CHK="
+if exist "!KITDATA!\mode.txt" set /p CHK=<"!KITDATA!\mode.txt"
+if "!CHK!"=="!RUNMODE!" exit /b 0
+set "KIT_SESSION_MODE=!RUNMODE!"
+echo   [안내] 이 선택을 저장하지 못했습니다. 이 창을 끄기 전까지만 적용됩니다.
+exit /b 1
 
 :ASK_MODE
 echo.
@@ -535,8 +570,7 @@ set "M="
 set /p "M=선택 (1-2, 그냥 Enter=1): "
 set "RUNMODE=write"
 if defined M if not "!M!"=="1" set "RUNMODE=read"
-if not exist "!KITDATA!" mkdir "!KITDATA!" 2>nul
-(echo !RUNMODE!)>"!KITDATA!\mode.txt"
+call :SAVE_MODE
 exit /b 0
 
 :GET_LASTDIR
@@ -547,7 +581,12 @@ exit /b 0
 
 :SAVE_LASTDIR
 if not exist "!KITDATA!" mkdir "!KITDATA!" 2>nul
->"!KITDATA!\lastdir.txt" echo(!CD!
+set "NOSAVE="
+2>nul >"!KITDATA!\lastdir.txt" echo(!CD!||set "NOSAVE=1"
+if defined NOSAVE (
+    echo   [안내] 기록 폴더에 쓸 수 없어 이번 폴더는 기억하지 않습니다.
+    exit /b 0
+)
 set "CHK="
 set /p CHK=<"!KITDATA!\lastdir.txt"
 if not "!CHK!"=="!CD!" (
@@ -586,9 +625,8 @@ set /p "FM=그냥 Enter = 시작 / 안전하게 읽기만 원하면 R : "
 set "RUNMODE=write"
 if defined FM set "RUNMODE=read"
 if "!RUNMODE!"=="read" echo   읽기 전용으로 설정했습니다. 메뉴 [5]에서 바꿀 수 있어요.
-if not exist "!KITDATA!" mkdir "!KITDATA!" 2>nul
-(echo !RUNMODE!)>"!KITDATA!\mode.txt"
-(echo shown)>"!KITDATA!\welcomed.txt"
+call :SAVE_MODE
+2>nul >"!KITDATA!\welcomed.txt" echo(shown
 echo.
 echo   준비 끝! 이제 Codex 를 켭니다.
 echo   ^(다음부터는 메뉴에서 Enter 만 누르면 됩니다^)
@@ -596,9 +634,9 @@ echo.
 pause
 call :ENSURE
 if errorlevel 1 exit /b 0
-call :SAVE_LASTDIR
 cls
 echo   폴더 : !CD!
+call :SAVE_LASTDIR
 call :START_CODEX
 pause
 exit /b 0
@@ -640,7 +678,14 @@ if errorlevel 1 (
 )
 echo.
 echo [실행 모드 설정]
-if exist "!KITDATA!\mode.txt" (type "!KITDATA!\mode.txt") else (echo     아직 설정 안 됨 - 기본 파일수정)
+if defined KIT_SESSION_MODE (
+    echo     !KIT_SESSION_MODE!  ^(저장 못 함 - 이 창에서만 적용^)
+) else if exist "!KITDATA!\mode.txt" (
+    call :READ_MODE
+    echo     !RUNMODE!
+) else (
+    echo     아직 설정 안 됨 - 기본 파일수정
+)
 echo.
 echo [마지막 폴더 기억]
 set "MASKED="
@@ -678,13 +723,20 @@ if not errorlevel 1 (
     if /i "!WG!"=="y" (
         echo.
         echo   설치 중... 권한 창이 뜨면 허용해 주세요.
-        winget install -e --id OpenJS.NodeJS.LTS --accept-source-agreements --accept-package-agreements
-        echo.
-        echo   설치가 끝나면 이 창을 닫았다가 다시 열어 주세요.
-        echo   ^(PATH 적용을 위해 재시작 필요^)
-        echo.
-        pause
-        exit /b 1
+        call winget install -e --id OpenJS.NodeJS.LTS --accept-source-agreements --accept-package-agreements
+        if not "!errorlevel!"=="0" (
+            echo.
+            echo   [X] 자동 설치가 끝까지 되지 않았습니다.
+            echo       이미 설치돼 있다면 이 창을 닫았다가 다시 열어 주세요.
+            echo.
+        ) else (
+            echo.
+            echo   설치가 끝나면 이 창을 닫았다가 다시 열어 주세요.
+            echo   ^(PATH 적용을 위해 재시작 필요^)
+            echo.
+            pause
+            exit /b 1
+        )
     )
 )
 echo   직접 설치 : https://nodejs.org/   ^(왼쪽 LTS 권장^)

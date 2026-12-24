@@ -64,7 +64,7 @@ call node shim.js >nul
 if "%~1"=="--version" (echo codex-cli 9.9.9& exit /b 0)
 >>"%T_LOG%" echo codex %*
 if exist sibling-marker.txt >>"%T_LOG%" echo in-sibling
-if "%~1"=="logout" exit /b 0
+if "%~1"=="logout" exit /b %T_LOGOUT_RC%
 if "%~1"=="login" goto login
 >"%T_CWD%" cd
 >"%T_HOMESEEN%" set CODEX_HOME 2>nul
@@ -79,12 +79,13 @@ exit /b %T_LOGIN_RC%
     $t = $t -replace '(?m)^([ \t]*)pause(?=\r?$)', '$1rem pause'
     $t = $t -replace '(?m)^([ \t]*)timeout /t \d+ >nul(?=\r?$)', '$1rem timeout'
     $t = $t -replace 'chcp 949 >nul 2>&1', 'chcp 949 >nul 2>&1 <nul'
+    $t = $t -replace '(?m)^([ \t]*)cls(?=\r?$)', '$1echo [CLS]'
     [IO.File]::WriteAllBytes((Join-Path $box.kit 'k.bat'), $cp949.GetBytes($t))
     return $box
 }
 
 function Invoke-Kit {
-    param($Box, [string[]]$Keys, [string]$Work, [string]$CodexHome, [int]$NpmRc = 0, [int]$LoginRc = 0, [string]$OneDrive)
+    param($Box, [string[]]$Keys, [string]$Work, [string]$CodexHome, [int]$NpmRc = 0, [int]$LoginRc = 0, [int]$LogoutRc = 0, [string]$OneDrive)
     if (-not $Work) { $Work = $Box.work }
     $r = $Box.root
     Write949 (Join-Path $r 'in.txt') (($Keys -join "`n") + "`n")
@@ -94,14 +95,15 @@ set "NoDefaultCurrentDirectoryInExePath="
 set "CODEX_HOME=$CodexHome"
 set "OneDrive=$OneDrive"
 set "PATH=$($Box.fake);%SystemRoot%\System32;%SystemRoot%"
-set "APPDATA=$($Box.app)"
-set "LOCALAPPDATA=$($Box.loc)"
-set "USERPROFILE=$($Box.home)"
+set "APPDATA=$($Box.app.Replace('%','%%'))"
+set "LOCALAPPDATA=$($Box.loc.Replace('%','%%'))"
+set "USERPROFILE=$($Box.home.Replace('%','%%'))"
 set "T_LOG=$r\calls.log"
 set "T_CWD=$r\cwd.txt"
 set "T_HOMESEEN=$r\homeseen.txt"
 set "T_NPM_RC=$NpmRc"
 set "T_LOGIN_RC=$LoginRc"
+set "T_LOGOUT_RC=$LogoutRc"
 cd /d "%T_WORK%"
 call "%T_KIT%\k.bat"
 "@
@@ -339,6 +341,7 @@ try {
     $b = New-Box
     $r = Invoke-Kit $b @('5', '2', '', 'Q')
     Check '모드: 읽기 전용으로 바꾸면 기억' ($r.done -and $r.calls.Contains('--sandbox read-only'))
+    Check '읽기 전용 시작: 허락 요청을 조심하라고 알림' ($r.done -and $r.out.Contains('허락을 구하면'))
     $b = New-Box
     $r = Invoke-Kit $b @('3', 'y', 'Q')
     Check '설치: y 면 npm install' ($r.done -and $r.calls.Contains('npm install -g @openai/codex'))
@@ -351,6 +354,112 @@ try {
     $b = New-Box
     $r = Invoke-Kit $b @('H', 'Q')
     Check '사용법 화면' ($r.done -and $r.out.Contains('자주 쓰는 명령어'))
+    Check '사용법: Codex 에 없는 /help 를 안내하지 않음' ($r.done -and -not $r.out.Contains('/help') -and $r.out.Contains('명령 목록'))
+
+    # ---------------------------------------------------------------- 저장 실패 / 고장 난 설정
+    function LastSandbox($r) { @($r.calls -split "`r?`n" | Where-Object { $_ -match 'sandbox' })[-1] }
+
+    foreach ($m in 'READ', 'read ', 'readonly', '') {
+        $b = New-Box
+        Write949 (Join-Path $b.data 'mode.txt') "$m`n"
+        $r = Invoke-Kit $b @('', 'Q')
+        Check "모드 파일이 알 수 없는 값 '$m' 이면 읽기 전용" ($r.done -and $r.calls.Contains('--sandbox read-only')) "calls=$($r.calls)"
+    }
+
+    # 기록 폴더 자리에 파일이 있어 아무것도 저장할 수 없는 상황
+    $b = New-Box
+    Remove-Item -LiteralPath $b.data -Recurse -Force
+    Write949 $b.data "x`n"
+    $r = Invoke-Kit $b @('', '5', '2', '', 'Q')
+    Check '저장 실패: 고른 읽기 전용이 이번 실행에는 적용됨' ($r.done -and (LastSandbox $r) -match 'read-only') "calls=$($r.calls)"
+    Check '저장 실패: 저장 못 했다고 알림' ($r.out.Contains('저장하지 못했습니다') -and -not $r.out.Contains('다음 시작부터 적용됩니다'))
+    Check '저장 실패: 폴더 글자 탓으로 잘못 안내하지 않음' (-not $r.out.Contains('저장할 수 없는 글자') -and $r.out.Contains('기록 폴더에 쓸 수 없어'))
+
+    $b = New-Box -FirstRun
+    Remove-Item -LiteralPath $b.data -Recurse -Force
+    Write949 $b.data "x`n"
+    $r = Invoke-Kit $b @('R', 'Q')
+    Check '첫 실행: 저장 실패해도 R 선택은 읽기 전용' ($r.done -and (LastSandbox $r) -match 'read-only') "calls=$($r.calls)"
+
+    $b = New-Box
+    $mf = Join-Path $b.data 'mode.txt'
+    Write949 $mf "write`n"
+    (Get-Item -LiteralPath $mf).IsReadOnly = $true
+    $r = Invoke-Kit $b @('5', '2', '', 'Q')
+    Check '모드 파일이 잠겨 있어도 고른 읽기 전용이 적용됨' ($r.done -and (LastSandbox $r) -match 'read-only') "calls=$($r.calls)"
+
+    foreach ($kind in '읽기 전용 파일', '같은 이름의 폴더') {
+        $b = New-Box
+        $df = Join-Path $b.kit '진단결과.txt'
+        if ($kind -eq '읽기 전용 파일') { Write949 $df "OLD-REPORT`n"; (Get-Item -LiteralPath $df).IsReadOnly = $true }
+        else { [void](MkDir2 $df) }
+        $r = Invoke-Kit $b @('6', 'Q')
+        Check "진단 저장 실패($kind): 새 결과는 화면에 보여 줌" ($r.done -and $r.out.Contains('[인터넷 연결]') -and -not $r.out.Contains('OLD-REPORT'))
+        Check "진단 저장 실패($kind): 저장했다고 말하지 않음" ($r.out.Contains('저장하지 못했습니다') -and -not $r.out.Contains('파일로 저장했습니다'))
+    }
+
+    foreach ($rc in 0, 1, -1978335189) {
+        $b = New-Box
+        Remove-Item -LiteralPath (Join-Path $b.fake 'node.cmd')
+        Write949 (Join-Path $b.fake 'winget.cmd') "@echo off`n>>`"%T_LOG%`" echo winget %*`nexit /b $rc`n"
+        $r = Invoke-Kit $b @('y')
+        if ($rc -eq 0) {
+            Check 'Node 자동 설치 성공: 다시 열라고 안내' ($r.done -and $r.calls.Contains('winget install') -and $r.out.Contains('설치가 끝나면') -and -not $r.out.Contains('[X]'))
+        } else {
+            Check "Node 자동 설치 실패($rc): 실패라고 알리고 직접 설치 안내" ($r.done -and $r.out.Contains('[X]') -and $r.out.Contains('직접 설치') -and -not $r.out.Contains('설치가 끝나면'))
+        }
+    }
+
+    foreach ($keys in @(@('3', 'y', 'Q'), @('', 'y', 'Q'))) {
+        $b = New-Box -NoCodex
+        $r = Invoke-Kit $b $keys
+        Check "설치 뒤 codex 를 못 찾으면 알려 줌 (시작 키=[$($keys[0])])" ($r.done -and $r.out.Contains('찾지 못했습니다') -and -not $r.out.Contains('[OK] 설치 완료'))
+    }
+
+    # ---------------------------------------------------------------- 음수 종료 코드 (npm / codex)
+    $b = New-Box
+    $r = Invoke-Kit $b @('4', 'Q') -NpmRc -4048
+    Check '업데이트 실패(음수 코드): 성공이라고 말하지 않음' ($r.done -and $r.out.Contains('[X] 업데이트 실패') -and -not $r.out.Contains('[OK] 업데이트 완료'))
+    $b = New-Box
+    $r = Invoke-Kit $b @('7', 'y', 'n', 'Q') -NpmRc -4048
+    Check '제거 실패(음수 코드): 성공이라고 말하지 않음' ($r.done -and $r.out.Contains('[X] 제거') -and -not $r.out.Contains('[OK] 프로그램 제거'))
+    $b = New-Box -NoCodex
+    $r = Invoke-Kit $b @('3', 'y', 'Q') -NpmRc -4048
+    Check '설치 실패(음수 코드): 설치 실패라고 알림' ($r.done -and $r.out.Contains('[X] 설치에 실패') -and -not $r.out.Contains('설치는 끝났지만'))
+    $b = New-Box
+    $r = Invoke-Kit $b @('7', 'y', 'y', 'Q') -LogoutRc -1073741819
+    Check '로그아웃 실패(음수 코드): 성공이라고 말하지 않음' ($r.done -and $r.out.Contains('[X] 로그아웃') -and -not $r.out.Contains('[OK] 로그아웃'))
+    $b = New-Box
+    $r = Invoke-Kit $b @('6', 'Q') -LoginRc -1
+    Check '진단: 로그인 확인이 음수 코드여도 안 됨으로 표시' (Read949 (Join-Path $b.kit '진단결과.txt')).Contains('아직 로그인 안 됨')
+
+    # ---------------------------------------------------------------- 안내가 화면에 남는지
+    foreach ($case in 'Enter', '다른 폴더', '첫 실행') {
+        $b = if ($case -eq '첫 실행') { New-Box -FirstRun } else { New-Box }
+        Remove-Item -LiteralPath $b.data -Recurse -Force
+        Write949 $b.data "x`n"
+        $keys = switch ($case) { 'Enter' { @('', '', 'Q') } '다른 폴더' { @('', '2', '1', 'Q') } '첫 실행' { @('', 'Q') } }
+        $r = Invoke-Kit $b $keys
+        # 기록 폴더가 없으니 첫 화면은 항상 환영 화면이다. 안내와 시작 문구가 같은 화면에 있어야 한다.
+        $screens = @($r.out -split '\[CLS\]' | Where-Object { $_.Contains('/quit') })
+        $visible = $screens.Count -gt 0 -and -not ($screens | Where-Object { -not $_.Contains('기록 폴더에 쓸 수 없어') })
+        Check "저장 실패 안내가 시작 화면에 남음 ($case)" ($r.done -and $visible) "screens=$($screens.Count)"
+    }
+
+    # ---------------------------------------------------------------- 진단의 실행 모드
+    function ModeSection($box) { ((Read949 (Join-Path $box.kit '진단결과.txt')) -split '\[실행 모드 설정\]')[1] -split '\[마지막 폴더 기억\]' | Select-Object -First 1 }
+
+    $b = New-Box
+    Remove-Item -LiteralPath $b.data -Recurse -Force
+    Write949 $b.data "x`n"
+    $r = Invoke-Kit $b @('', '5', '2', '6', 'Q')
+    $sec = ModeSection $b
+    Check '진단: 저장 못 한 읽기 전용 선택을 그대로 표시' ($r.done -and $sec.Contains('read') -and -not $sec.Contains('기본 파일수정')) "sec=[$sec]"
+    $b = New-Box
+    Write949 (Join-Path $b.data 'mode.txt') "readonly`n"
+    $r = Invoke-Kit $b @('6', 'Q')
+    $sec = ModeSection $b
+    Check '진단: 알 수 없는 값은 실제 적용되는 read 로 표시' ($r.done -and $sec.Trim() -eq 'read') "sec=[$sec]"
 } finally {
     Remove-Item Env:T_WORK, Env:T_KIT -ErrorAction SilentlyContinue
     if (Test-Path -LiteralPath $root) { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
