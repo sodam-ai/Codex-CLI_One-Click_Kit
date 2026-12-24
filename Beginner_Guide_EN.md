@@ -9,7 +9,7 @@ It's okay if computers/AI are new to you. Just follow the steps below **exactly*
 
 - A **Windows PC** and an **internet connection**
 - A **ChatGPT account** (you can create one for free if you don't have one)
-- **Node.js** (a free program): if it's missing, the kit **helps install it for you**. No need to install it in advance.
+- **Node.js** (a free program): if it's missing and your PC has winget, the kit **offers to install it**. Otherwise install it yourself from the address shown on screen.
 
 ---
 
@@ -26,6 +26,7 @@ It's okay if computers/AI are new to you. Just follow the steps below **exactly*
 - When the menu appears, just press the **`Enter`** key once. (= Start Codex)
 - The kit checks things for you, and if Codex is missing it **helps install it** and then starts.
   - If it asks to install, press `y` → Enter.
+- The first time, Codex opens in **the kit's own folder**. To work in your own folder, quit Codex and use menu `2`.
 
 (The screen is in **Korean**; it is translated here.)
 
@@ -38,7 +39,7 @@ It's okay if computers/AI are new to you. Just follow the steps below **exactly*
 
 ## Step 3. Log In (first time only)
 
-1. A web browser **opens automatically** with the ChatGPT login screen.
+1. On the sign-in screen choose **Sign in with ChatGPT**. A web browser opens.
 2. Log in with your usual **ChatGPT account** (a free account works too).
 3. For security, enabling **two-factor authentication (MFA)** is recommended.
 
@@ -52,6 +53,7 @@ It's okay if computers/AI are new to you. Just follow the steps below **exactly*
   - `Explain in simple terms what this code does`
   - `Make a simple notepad program`
 - **To quit**, type `/quit`, or press the **`Ctrl`** and **`C`** keys together.
+- Inside Codex, type `/` to see the list of commands you can use.
 
 ---
 
@@ -62,10 +64,12 @@ This kit has two modes. The current mode is shown next to "모드 :" (Mode) at t
 | Mode | What it means |
 |---|---|
 | **Edit files** (default) | The AI can create/modify files in the **current folder and the temp folder**. ("Make a notepad app" actually works.) It can still **read** files elsewhere. |
-| **Read-only** | The AI **never touches files** and only reads. The most conservative option. |
+| **Read-only** | The AI does not change files and only reads. The most conservative option. |
 
 - To switch, use menu **`5` (Change mode)**. Once set, it's remembered.
 - If you start in a **personal folder** like Desktop, Documents or Downloads (or a drive root or Windows folder) with "Edit files", the kit asks **"continue?"** once more to keep you safe.
+- It does not ask in **subfolders** of those folders (for example a folder on the Desktop).
+- ⚠️ If Codex **asks for approval and you accept**, files can change even in read-only mode. Decline if unsure.
 
 ---
 
@@ -135,7 +139,9 @@ This kit has two modes. The current mode is shown next to "모드 :" (Mode) at t
 | `codex logout` | Log out |
 | `codex --sandbox read-only` | Read-only (won't modify files) |
 | `codex --sandbox workspace-write` | Allow edits only in the current folder and the temp folder |
-| `/help` | (while Codex is running) See available features |
+| `/` | (while Codex is running) See the list of commands |
+
+> If PowerShell says "running scripts is disabled", type `codex.cmd` instead of `codex`.
 
 ---
 
@@ -144,7 +150,7 @@ This kit has two modes. The current mode is shown next to "모드 :" (Mode) at t
 ```
 [Double-click] → [Korean menu] → [Enter = Start]
    → (first time only) log in to ChatGPT
-   → choose a working folder
+   → (first run starts in the kit folder; use menu 2 for another)
    → ask in plain language  →  AI answers or creates files
    → quit with /quit  →  back to the menu
 ```
@@ -154,7 +160,7 @@ This kit has two modes. The current mode is shown next to "모드 :" (Mode) at t
 - **This kit's files**: keep them together in one folder (`.bat`, README, guides, cheat sheet, LICENSE).
 - **Kit settings** (remembers mode & last folder): `C:\Users\(you)\AppData\Local\codex-cli-one-click-kit\`
 - **Login info**: `C:\Users\(you)\.codex\`
-- **Diagnosis result**: `진단결과.txt` (created in this folder by menu `6`)
+- **Diagnosis result**: `진단결과.txt` (created in this folder by menu `6`). Your account folder path is hidden as `[내 폴더]`, but check the file before sending it to anyone.
 
 ---
 
