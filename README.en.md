@@ -102,14 +102,15 @@ Prices and limits change often. Check [OpenAI's Codex pricing](https://developer
 
 ### Everyone
 
-1. Open this address to download a ZIP file.
-   <https://github.com/sodam-ai/Codex-CLI_One-Click_Kit/archive/refs/heads/main.zip>
-2. Right-click the ZIP → **Properties**. If there is an **"Unblock"** box at the bottom, tick it and press OK.
-3. Right-click again → **Extract All**.
-4. You should see `Codex-CLI_One-Click_Kit.bat` inside the extracted folder.
+1. Open the **latest release** page.
+   <https://github.com/sodam-ai/Codex-CLI_One-Click_Kit/releases/latest>
+2. Under **Assets**, click `Codex-CLI_One-Click_Kit-v3.5.zip` to download it.
+3. Right-click the ZIP → **Properties**. If there is an **"Unblock"** box at the bottom, tick it and press OK.
+4. Right-click again → **Extract All**.
+5. You should see `Codex-CLI_One-Click_Kit.bat` inside the extracted folder.
 
 > ⚠️ **Use the ZIP.** Saving only the `.bat` file from the GitHub page changes its line endings and it may not run correctly.
-> ⚠️ **The GitHub Release (v1.0) is an old version.** The features described here are in the ZIP above (main).
+> ⚠️ **`v1.0` in the release list is an old version.** Do not download it.
 
 ### Developers
 
@@ -320,7 +321,7 @@ Inside Codex, finish with `/quit` or `/exit`.
 | Build | None. It is a batch file and is not compiled. |
 | Automated tests | Run the command below from the repository root |
 | Lint and type check | Not configured. |
-| Deploy | Merging into `main` updates the ZIP download. There is no server deployment. |
+| Deploy | Merge into `main`, then create a version tag and GitHub Release and attach the ZIP. There is no server deployment. |
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File tests\launcher.tests.ps1
