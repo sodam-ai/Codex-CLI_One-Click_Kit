@@ -102,14 +102,15 @@
 
 ### 일반 사용자
 
-1. 아래 주소를 눌러 ZIP 파일을 받습니다.
-   <https://github.com/sodam-ai/Codex-CLI_One-Click_Kit/archive/refs/heads/main.zip>
-2. 받은 ZIP 파일을 **마우스 오른쪽 클릭 → 속성**으로 열고, 아래쪽에 **"차단 해제"** 칸이 있으면 체크하고 확인합니다.
-3. 다시 오른쪽 클릭 → **"압축 풀기"**(모두 추출)를 누릅니다.
-4. 풀린 폴더 안에 `Codex-CLI_One-Click_Kit.bat` 파일이 보이면 정상입니다.
+1. **최신 릴리스** 페이지를 엽니다.
+   <https://github.com/sodam-ai/Codex-CLI_One-Click_Kit/releases/latest>
+2. 아래쪽 **Assets**에서 `Codex-CLI_One-Click_Kit-v3.5.zip`을 눌러 받습니다.
+3. 받은 ZIP 파일을 **마우스 오른쪽 클릭 → 속성**으로 열고, 아래쪽에 **"차단 해제"** 칸이 있으면 체크하고 확인합니다.
+4. 다시 오른쪽 클릭 → **"압축 풀기"**(모두 추출)를 누릅니다.
+5. 풀린 폴더 안에 `Codex-CLI_One-Click_Kit.bat` 파일이 보이면 정상입니다.
 
 > ⚠️ **ZIP으로 받으세요.** GitHub 화면에서 `.bat` 파일 하나만 따로 저장하면 줄바꿈 형식이 달라져 제대로 실행되지 않을 수 있습니다.
-> ⚠️ **GitHub의 Releases(v1.0)는 옛 버전입니다.** 지금 설명서의 기능은 위 ZIP(main)에 있습니다.
+> ⚠️ 릴리스 목록의 **`v1.0`은 옛 버전**입니다. 받지 마세요.
 
 ### 개발자
 
@@ -318,7 +319,7 @@ Codex 화면 안에서는 `/quit` 또는 `/exit`로 끝냅니다.
 | 빌드 | 없습니다. 배치 파일이라 컴파일하지 않습니다. |
 | 자동 시험 | 저장소 최상위에서 아래 명령 |
 | 린트·타입 검사 | 설정이 없습니다. |
-| 배포 | `main` 브랜치에 반영하면 ZIP 다운로드에 적용됩니다. 별도 서버 배포는 없습니다. |
+| 배포 | `main`에 병합한 뒤 버전 태그와 GitHub Release를 만들고 ZIP을 첨부합니다. 별도 서버 배포는 없습니다. |
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File tests\launcher.tests.ps1
