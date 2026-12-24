@@ -17,3 +17,7 @@ _pdftest.*
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# local work notes
+tasks/
+.omc/

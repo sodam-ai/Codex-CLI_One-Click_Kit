@@ -1,12 +1,17 @@
 @echo off
-setlocal EnableDelayedExpansion
+setlocal DisableDelayedExpansion
+REM 작업 폴더에 놓인 같은 이름의 가짜 프로그램(codex/node/npm 등)이 실행되지 않게
+REM 막습니다. 다른 어떤 명령보다 먼저 있어야 합니다.
+set "NoDefaultCurrentDirectoryInExePath=1"
 chcp 949 >nul 2>&1
 
 REM ============================================================
-REM  Codex CLI 원클릭 키트 v3.4  (Korean / CP949)
+REM  Codex CLI 원클릭 키트 v3.5  (Korean / CP949)
 REM  - 설치 / 실행 / 업데이트 / 제거 / 진단 / 사용법
 REM  - v3.4: 선택 안전화(공백제거·친절안내·제거 맨끝 분리·되돌리기 안내),
 REM          시작 버튼 박스, Enter 바로 시작, 기본=파일수정
+REM  - v3.5: 설정 폴더 삭제 제거(로그아웃만), CODEX_HOME 미변경, 가짜 프로그램 차단,
+REM          특수문자 폴더, 모든 시작 경로에서 개인 폴더 주의, 진단 끝까지 기록
 REM ============================================================
 
 set "SCRIPT_DIR=%~dp0"
@@ -15,12 +20,19 @@ set "MY_HOME=%USERPROFILE%"
 set "MY_DESKTOP=%USERPROFILE%\Desktop"
 set "MY_DOCS=%USERPROFILE%\Documents"
 set "MY_DOWN=%USERPROFILE%\Downloads"
-set "CODEX_HOME=%USERPROFILE%\.codex"
+REM CODEX_HOME 은 Codex 가 직접 읽는 값이라 키트가 만들거나 바꾸지 않습니다.
+REM 아래 CXHOME 은 화면 안내용 위치일 뿐입니다.
+set "CXHOME=%USERPROFILE%\.codex"
 set "KITDATA=%LOCALAPPDATA%\codex-cli-one-click-kit"
+REM 설정을 저장하지 못한 경우에만 이번 실행 동안 고른 모드를 담아 둡니다.
+set "KIT_SESSION_MODE="
 
 REM === npm 전역 설치 경로를 PATH 에 추가 (codex 명령 인식용) ===
 set "NPM_GLOBAL=%APPDATA%\npm"
 if exist "%NPM_GLOBAL%" set "PATH=%NPM_GLOBAL%;%PATH%"
+REM 경로에 ! 가 있어도 깨지지 않도록, 경로를 다 담은 뒤에 지연 확장을 켭니다.
+setlocal EnableDelayedExpansion
+if defined CODEX_HOME set "CXHOME=!CODEX_HOME!"
 
 title Codex CLI 원클릭 키트
 cls
@@ -33,7 +45,7 @@ echo.
 echo  [1/2] 컴퓨터 환경을 확인합니다...
 echo.
 
-where node >nul 2>&1
+where $PATH:node >nul 2>&1
 if errorlevel 1 (
     call :NEED_NODE
     goto END
@@ -41,7 +53,7 @@ if errorlevel 1 (
 for /f "tokens=1" %%v in ('node --version') do set "NODE_VER=%%v"
 echo     [OK] Node.js !NODE_VER! 확인
 
-where npm >nul 2>&1
+where $PATH:npm >nul 2>&1
 if errorlevel 1 (
     call :NEED_NPM
     goto END
@@ -54,7 +66,7 @@ echo.
 call :CHECK_CODEX
 echo.
 timeout /t 1 >nul
-if not exist "%KITDATA%\welcomed.txt" call :FIRSTRUN
+if not exist "!KITDATA!\welcomed.txt" call :FIRSTRUN
 goto MENU
 
 REM ============================================================
@@ -124,9 +136,9 @@ call :ENSURE
 if errorlevel 1 goto MENU
 call :GET_LASTDIR
 cd /d "!LAUNCHDIR!" 2>nul
-call :SAVE_LASTDIR "!CD!"
 cls
 echo   폴더 : !CD!
+call :SAVE_LASTDIR
 call :START_CODEX
 pause
 goto MENU
@@ -144,7 +156,7 @@ echo ============================================
 echo.
 echo   어느 폴더에서 Codex 를 켤까요?
 echo.
-echo     [1] 지금 이 폴더            ^(%CD%^)
+echo     [1] 지금 이 폴더            ^(!CD!^)
 echo     [2] 바탕화면
 echo     [3] 문서 폴더
 echo     [4] 다운로드 폴더
@@ -156,10 +168,10 @@ set "sel="
 set /p "sel=선택 (1-6, 뒤로=B): "
 if /i "!sel!"=="B" goto MENU
 set "TARGET="
-if "!sel!"=="1" set "TARGET=%CD%"
-if "!sel!"=="2" set "TARGET=%MY_DESKTOP%"
-if "!sel!"=="3" set "TARGET=%MY_DOCS%"
-if "!sel!"=="4" set "TARGET=%MY_DOWN%"
+if "!sel!"=="1" set "TARGET=!CD!"
+if "!sel!"=="2" set "TARGET=!MY_DESKTOP!"
+if "!sel!"=="3" set "TARGET=!MY_DOCS!"
+if "!sel!"=="4" set "TARGET=!MY_DOWN!"
 if "!sel!"=="5" goto OF_NEW
 if "!sel!"=="6" goto OF_CUSTOM
 if not defined TARGET goto MENU
@@ -173,9 +185,9 @@ echo.
 set "where="
 set /p "where=선택 (1-3): "
 set "base="
-if "!where!"=="1" set "base=%MY_DESKTOP%"
-if "!where!"=="2" set "base=%MY_DOCS%"
-if "!where!"=="3" set "base=%CD%"
+if "!where!"=="1" set "base=!MY_DESKTOP!"
+if "!where!"=="2" set "base=!MY_DOCS!"
+if "!where!"=="3" set "base=!CD!"
 if not defined base goto MENU
 echo.
 set "pname="
@@ -188,10 +200,16 @@ if errorlevel 1 (
     pause
     goto MENU
 )
-mkdir "!pname!" 2>nul
-cd "!pname!"
+mkdir "!pname!" 2>nul || goto OF_BADNAME
+cd /d "!pname!" 2>nul || goto OF_BADNAME
 set "TARGET=!CD!"
 goto OF_GO
+
+:OF_BADNAME
+echo   [X] 이미 있는 이름이거나 만들 수 없는 이름입니다.
+echo       이미 있는 폴더는 메뉴 [2] -^> [6] 직접 입력으로 여세요.
+pause
+goto MENU
 
 :OF_CUSTOM
 echo.
@@ -214,24 +232,9 @@ if errorlevel 1 (
     pause
     goto MENU
 )
-call :SAVE_LASTDIR "!CD!"
-call :READ_MODE
-set "WARNP="
-if /i "!CD!"=="%MY_DESKTOP%" set "WARNP=1"
-if /i "!CD!"=="%MY_DOCS%" set "WARNP=1"
-if /i "!CD!"=="%MY_DOWN%" set "WARNP=1"
-if /i "!CD!"=="%MY_HOME%" set "WARNP=1"
-if defined WARNP if "!RUNMODE!"=="write" (
-    echo.
-    echo   [주의] 여기는 개인 폴더예요. 파일수정 모드라서
-    echo          AI가 이 폴더 안의 파일을 고칠 수 있어요.
-    echo.
-    set "WP="
-    set /p "WP=계속할까요? (Enter=예, N=아니오): "
-    if /i "!WP!"=="N" goto MENU
-)
 cls
 echo   폴더 : !CD!
+call :SAVE_LASTDIR
 call :START_CODEX
 pause
 goto MENU
@@ -246,7 +249,7 @@ echo               모드 바꾸기
 echo ============================================
 call :ASK_MODE
 echo.
-echo   [OK] 정했습니다. 다음 시작부터 적용됩니다.
+if not defined KIT_SESSION_MODE echo   [OK] 정했습니다. 다음 시작부터 적용됩니다.
 pause
 goto MENU
 
@@ -275,7 +278,7 @@ echo ============================================
 echo   명령 : npm install -g @openai/codex@latest
 echo.
 call npm install -g @openai/codex@latest
-if errorlevel 1 (
+if not "!errorlevel!"=="0" (
     echo.
     echo   [X] 업데이트 실패. 인터넷 연결을 확인하세요.
 ) else (
@@ -296,7 +299,7 @@ echo ============================================
 echo                제거 ^(지우기^)
 echo ============================================
 echo.
-echo   Codex CLI 를 컴퓨터에서 지웁니다.
+echo   Codex CLI 프로그램을 컴퓨터에서 지웁니다.
 echo   ^(되돌리려면 나중에 메뉴 [3] 설치로 다시 깔 수 있어요^)
 echo   명령 : npm uninstall -g @openai/codex
 echo.
@@ -308,44 +311,60 @@ if /i not "!DEL!"=="y" (
     goto MENU
 )
 echo.
-echo   제거 중...
-call npm uninstall -g @openai/codex
-echo.
-echo   [OK] 프로그램 제거를 시도했습니다.
-echo.
-echo   로그인 정보도 함께 지울까요?
-echo     위치 : %CODEX_HOME%
-echo     * 지우면 다음에 다시 로그인해야 합니다. 모르면 n 을 권장합니다.
+echo   로그인 정보도 지울까요? ^(로그아웃^)
+echo     * 설정과 대화 기록은 지우지 않습니다.
+echo     * 로그아웃하면 다음에 다시 로그인해야 합니다. 모르면 n 을 권장합니다.
 echo.
 set "DELCFG="
-set /p "DELCFG=설정까지 지울까요? (y/n): "
-if /i "!DELCFG!"=="y" (
-    if exist "%CODEX_HOME%" (
-        rmdir /s /q "%CODEX_HOME%"
-        echo   [OK] 설정 폴더를 지웠습니다.
-    ) else (
-        echo   설정 폴더가 없습니다.
-    )
+set /p "DELCFG=로그아웃할까요? (y/n): "
+echo.
+if /i "!DELCFG!"=="y" call :DO_LOGOUT
+echo   제거 중...
+call npm uninstall -g @openai/codex
+if not "!errorlevel!"=="0" (
+    echo.
+    echo   [X] 제거에 실패했습니다. 켜져 있는 Codex 를 모두 끄고 다시 시도해 주세요.
 ) else (
-    echo   설정은 그대로 두었습니다.
+    echo.
+    echo   [OK] 프로그램 제거를 마쳤습니다.
+    where $PATH:codex >nul 2>&1 && echo   [안내] 다른 방법으로 설치한 codex 가 아직 남아 있습니다.
 )
+echo.
+echo   설정과 대화 기록 폴더는 그대로 있습니다 :
+echo     !CXHOME!
 call :CHECK_CODEX >nul
 echo.
 pause
 goto MENU
+
+:DO_LOGOUT
+where $PATH:codex >nul 2>&1
+if errorlevel 1 (
+    echo   [안내] codex 가 없어 로그아웃은 건너뜁니다.
+    exit /b 0
+)
+call codex logout
+if not "!errorlevel!"=="0" (echo   [X] 로그아웃에 실패했습니다.) else (echo   [OK] 로그아웃했습니다.)
+exit /b 0
 
 REM ============================================================
 REM  [6] 안 될 때 (자동 진단)
 REM ============================================================
 :DIAGNOSE
 cls
-set "DIAGFILE=%SCRIPT_DIR%진단결과.txt"
-call :DIAG_BODY > "%DIAGFILE%" 2>&1
-type "%DIAGFILE%"
+set "DIAGFILE=!SCRIPT_DIR!진단결과.txt"
+set "DIAGOK="
+(call :DIAG_BODY) > "!DIAGFILE!" 2>&1 && set "DIAGOK=1"
+if defined DIAGOK (type "!DIAGFILE!") else (call :DIAG_BODY 2>&1)
 echo.
 echo ============================================
-echo   진단 결과를 파일로 저장했습니다:
-echo   %DIAGFILE%
+if defined DIAGOK (
+    echo   진단 결과를 파일로 저장했습니다:
+    echo   이 키트 폴더의 진단결과.txt
+) else (
+    echo   [X] 진단 결과를 파일로 저장하지 못했습니다.
+    echo   키트 폴더에 진단결과.txt 가 있다면 그것은 예전 내용입니다.
+)
 echo   해결이 안 되면 위 내용을 그대로(또는 화면을 캡처해)
 echo   AI(클로드/챗봇)에게 붙여넣으면 원인 찾기가 쉽습니다.
 echo ============================================
@@ -382,9 +401,9 @@ echo    codex logout           로그아웃
 echo.
 echo  [모드 직접 지정]
 echo    codex --sandbox read-only         읽기만 ^(파일 안 건드림^)
-echo    codex --sandbox workspace-write   이 폴더 안에서만 파일 수정
+echo    codex --sandbox workspace-write   이 폴더와 임시 폴더만 파일 수정
 echo.
-echo  [대화 중] /help  을 입력하면 더 많은 기능을 볼 수 있습니다.
+echo  [대화 중] /  를 입력하면 쓸 수 있는 명령 목록이 나옵니다.
 echo  [끝낼 때] /quit  입력, 또는 Ctrl 키와 C 를 함께 누르세요.
 echo ============================================
 pause
@@ -396,7 +415,7 @@ REM ============================================================
 :CHECK_CODEX
 set "CODEX_OK="
 set "CODEX_VER="
-where codex >nul 2>&1
+where $PATH:codex >nul 2>&1
 if errorlevel 1 (
     echo     [!] Codex CLI 가 아직 설치되지 않았습니다. ^(메뉴 3 또는 1^)
     exit /b 0
@@ -421,7 +440,7 @@ call :CHECK_CODEX >nul
 if defined CODEX_OK (exit /b 0) else (exit /b 1)
 
 :INSTALL_CODEX
-where codex >nul 2>&1
+where $PATH:codex >nul 2>&1
 if not errorlevel 1 (
     echo   이미 설치되어 있습니다. 다시 설치하려면 계속 진행하세요.
     echo.
@@ -440,7 +459,7 @@ echo.
 echo   설치 중... 잠시만 기다려 주세요.
 echo.
 call npm install -g @openai/codex
-if errorlevel 1 (
+if not "!errorlevel!"=="0" (
     echo.
     echo   [X] 설치에 실패했습니다. 아래를 확인하세요:
     echo       1. 인터넷 연결 상태
@@ -450,14 +469,28 @@ if errorlevel 1 (
     pause
     exit /b 1
 )
-if exist "%NPM_GLOBAL%" set "PATH=%NPM_GLOBAL%;%PATH%"
+if exist "!NPM_GLOBAL!" set "PATH=!NPM_GLOBAL!;!PATH!"
 echo.
+where $PATH:codex >nul 2>&1
+if errorlevel 1 (
+    echo   [X] 설치는 끝났지만 codex 명령을 찾지 못했습니다.
+    echo       이 창을 닫았다가 다시 열어 주세요. 계속되면 메뉴 [6] 으로 확인하세요.
+    echo.
+    pause
+    exit /b 1
+)
 echo   [OK] 설치 완료!
 timeout /t 2 >nul
 exit /b 0
 
 :START_CODEX
 call :READ_MODE
+set "GO=1"
+if "!RUNMODE!"=="write" call :CONFIRM_FOLDER
+if not defined GO (
+    echo   시작하지 않았습니다.
+    exit /b 0
+)
 call :LOGIN_TIP
 echo.
 echo   ---------- 이렇게 시켜보세요 ^(한국어로 입력^) ----------
@@ -470,21 +503,62 @@ echo.
 if "!RUNMODE!"=="write" (
     echo   [파일수정 모드] 이 폴더 안에서 AI가 파일을 만들고 고칠 수 있어요.
     echo.
-    codex --sandbox workspace-write
+    call codex --sandbox workspace-write
 ) else (
     echo   [읽기 전용] 읽기만 합니다. 파일은 만들지 않습니다.
+    echo   * Codex 가 허락을 구하면, 잘 모를 때는 거절하세요. 허락하면 파일이 바뀔 수 있어요.
     echo.
-    codex --sandbox read-only
+    call codex --sandbox read-only
 )
 exit /b 0
 
-:READ_MODE
-set "RUNMODE="
-if exist "%KITDATA%\mode.txt" set /p RUNMODE=<"%KITDATA%\mode.txt"
-if "!RUNMODE!"=="read" exit /b 0
-if "!RUNMODE!"=="write" exit /b 0
-set "RUNMODE=write"
+:CONFIRM_FOLDER
+set "WARNP="
+if /i "!CD!"=="!MY_HOME!" set "WARNP=1"
+if /i "!CD!"=="!MY_DESKTOP!" set "WARNP=1"
+if /i "!CD!"=="!MY_DOCS!" set "WARNP=1"
+if /i "!CD!"=="!MY_DOWN!" set "WARNP=1"
+if "!CD:~3!"=="" set "WARNP=1"
+REM 관리자 권한으로 실행하면 System32 에서 시작할 수 있습니다.
+if /i "!CD!"=="!SystemRoot!" set "WARNP=1"
+if /i "!CD!"=="!SystemRoot!\System32" set "WARNP=1"
+if defined OneDrive for %%S in ("" "\Desktop" "\Documents" "\바탕 화면" "\문서") do if /i "!CD!"=="!OneDrive!%%~S" set "WARNP=1"
+if not defined WARNP exit /b 0
+echo.
+echo   [주의] 여기는 개인 폴더^(또는 드라이브 맨 위^)예요. 파일수정 모드라서
+echo          AI가 이 폴더 안의 파일을 고칠 수 있어요.
+echo          폴더 : !CD!
+echo.
+set "WP="
+set /p "WP=계속할까요? (Enter=예, N=아니오): "
+if defined WP if /i not "!WP!"=="Y" set "GO="
 exit /b 0
+
+:READ_MODE
+if defined KIT_SESSION_MODE (
+    set "RUNMODE=!KIT_SESSION_MODE!"
+    exit /b 0
+)
+set "RUNMODE=write"
+if not exist "!KITDATA!\mode.txt" exit /b 0
+REM 파일이 있는데 내용을 알 수 없으면 더 안전한 읽기 전용으로 합니다.
+set "RUNMODE="
+set /p RUNMODE=<"!KITDATA!\mode.txt"
+if "!RUNMODE!"=="write" exit /b 0
+set "RUNMODE=read"
+exit /b 0
+
+REM 저장한 뒤 다시 읽어 확인합니다. 실패하면 이번 실행 동안만 적용합니다.
+:SAVE_MODE
+set "KIT_SESSION_MODE="
+if not exist "!KITDATA!" mkdir "!KITDATA!" 2>nul
+2>nul >"!KITDATA!\mode.txt" echo(!RUNMODE!
+set "CHK="
+if exist "!KITDATA!\mode.txt" set /p CHK=<"!KITDATA!\mode.txt"
+if "!CHK!"=="!RUNMODE!" exit /b 0
+set "KIT_SESSION_MODE=!RUNMODE!"
+echo   [안내] 이 선택을 저장하지 못했습니다. 이 창을 끄기 전까지만 적용됩니다.
+exit /b 1
 
 :ASK_MODE
 echo.
@@ -494,29 +568,40 @@ echo     [2] 안전하게 읽기만 ^(읽기 전용^)
 echo.
 set "M="
 set /p "M=선택 (1-2, 그냥 Enter=1): "
-if "!M!"=="2" (set "RUNMODE=read") else (set "RUNMODE=write")
-if not exist "%KITDATA%" mkdir "%KITDATA%" 2>nul
-(echo !RUNMODE!)>"%KITDATA%\mode.txt"
+set "RUNMODE=write"
+if defined M if not "!M!"=="1" set "RUNMODE=read"
+call :SAVE_MODE
 exit /b 0
 
 :GET_LASTDIR
-set "LAUNCHDIR=%CD%"
-if exist "%KITDATA%\lastdir.txt" set /p LAUNCHDIR=<"%KITDATA%\lastdir.txt"
-if not exist "!LAUNCHDIR!" set "LAUNCHDIR=%CD%"
+set "LAUNCHDIR=!CD!"
+if exist "!KITDATA!\lastdir.txt" set /p LAUNCHDIR=<"!KITDATA!\lastdir.txt"
+if not exist "!LAUNCHDIR!" set "LAUNCHDIR=!CD!"
 exit /b 0
 
 :SAVE_LASTDIR
-if not exist "%KITDATA%" mkdir "%KITDATA%" 2>nul
-(echo %~1)>"%KITDATA%\lastdir.txt"
+if not exist "!KITDATA!" mkdir "!KITDATA!" 2>nul
+set "NOSAVE="
+2>nul >"!KITDATA!\lastdir.txt" echo(!CD!||set "NOSAVE=1"
+if defined NOSAVE (
+    echo   [안내] 기록 폴더에 쓸 수 없어 이번 폴더는 기억하지 않습니다.
+    exit /b 0
+)
+set "CHK="
+set /p CHK=<"!KITDATA!\lastdir.txt"
+if not "!CHK!"=="!CD!" (
+    del "!KITDATA!\lastdir.txt" >nul 2>&1
+    echo   [안내] 이 폴더 이름에는 저장할 수 없는 글자가 있어 다음에는 기억하지 않습니다.
+)
 exit /b 0
 
 :LOGIN_TIP
-if not exist "%CODEX_HOME%\auth.json" (
+if not exist "!CXHOME!\auth.json" (
     echo.
     echo   [안내] 첫 실행이면 브라우저로 ChatGPT 로그인이 필요합니다.
-    echo          Plus ~ Enterprise 플랜으로 사용할 수 있고,
+    echo          ChatGPT 계정 또는 OpenAI API 키로 사용할 수 있고,
+    echo          요금제별 사용 한도는 OpenAI 안내를 확인하세요.
     echo          보안을 위해 2단계 인증 MFA 사용을 권장합니다.
-    echo          OpenAI API 키로도 사용할 수 있습니다.
 )
 exit /b 0
 
@@ -530,17 +615,18 @@ echo   이 프로그램은 OpenAI 의 AI 코더 Codex 를
 echo   클릭 한 번으로 바로 켤 수 있게 해줍니다.
 echo.
 echo   기본은 "이 폴더 안에서 파일도 만들 수 있음" 입니다.
-echo   ^(메모장/코드 만들기가 바로 됩니다. 이 폴더 밖과 PC 전체는 안전^)
+echo   ^(메모장/코드 만들기가 바로 됩니다. 고칠 수 있는 곳은 이 폴더와 임시 폴더^)
 echo.
 echo   * 파란 "PC 보호" 경고창이 뜨면 추가 정보 -^> 실행 을 누르세요.
 echo   * 명령은 한국어로 시키면 됩니다.
 echo.
 set "FM="
 set /p "FM=그냥 Enter = 시작 / 안전하게 읽기만 원하면 R : "
-if /i "!FM!"=="R" (set "RUNMODE=read") else (set "RUNMODE=write")
-if not exist "%KITDATA%" mkdir "%KITDATA%" 2>nul
-(echo !RUNMODE!)>"%KITDATA%\mode.txt"
-(echo shown)>"%KITDATA%\welcomed.txt"
+set "RUNMODE=write"
+if defined FM set "RUNMODE=read"
+if "!RUNMODE!"=="read" echo   읽기 전용으로 설정했습니다. 메뉴 [5]에서 바꿀 수 있어요.
+call :SAVE_MODE
+2>nul >"!KITDATA!\welcomed.txt" echo(shown
 echo.
 echo   준비 끝! 이제 Codex 를 켭니다.
 echo   ^(다음부터는 메뉴에서 Enter 만 누르면 됩니다^)
@@ -548,9 +634,9 @@ echo.
 pause
 call :ENSURE
 if errorlevel 1 exit /b 0
-call :SAVE_LASTDIR "%CD%"
 cls
-echo   폴더 : %CD%
+echo   폴더 : !CD!
+call :SAVE_LASTDIR
 call :START_CODEX
 pause
 exit /b 0
@@ -559,30 +645,63 @@ exit /b 0
 echo ===== Codex CLI 키트 진단 결과 =====
 echo.
 echo [Node.js]
-where node >nul 2>&1 && node --version || echo     설치 안 됨 - https://nodejs.org 에서 LTS 설치
+where $PATH:node >nul 2>&1 && call node --version 2>nul || echo     설치 안 됨 또는 실행 오류 - https://nodejs.org 에서 LTS 설치
 echo.
 echo [npm]
-where npm >nul 2>&1 && npm --version || echo     없음
+where $PATH:npm >nul 2>&1 && call npm --version 2>nul || echo     없음 또는 실행 오류
 echo.
 echo [Codex CLI]
-where codex >nul 2>&1 && codex --version || echo     설치 안 됨 - 메뉴 3번에서 설치
+where $PATH:codex >nul 2>&1
+if errorlevel 1 (
+    echo     설치 안 됨 - 메뉴 3번에서 설치
+) else (
+    call codex --version 2>nul || echo     실행 오류 - 메뉴 3번으로 다시 설치해 보세요
+)
 echo.
 echo [npm 전역 경로]
-if exist "%NPM_GLOBAL%" (echo     있음: %NPM_GLOBAL%) else (echo     없음 - 설치 후 컴퓨터 재시작 권장)
+set "MASKED=!NPM_GLOBAL!"
+call :MASK
+if exist "!NPM_GLOBAL!" (echo     있음: !MASKED!) else (echo     없음 - 설치 후 컴퓨터 재시작 권장)
+echo.
+echo [Codex 저장 위치]
+set "MASKED=!CXHOME!"
+call :MASK
+echo     !MASKED!
+if defined CODEX_HOME if not exist "!CXHOME!\" echo     [문제] CODEX_HOME 이 가리키는 폴더가 없어 Codex 가 켜지지 않습니다
 echo.
 echo [로그인 상태]
-if exist "%CODEX_HOME%\auth.json" (echo     로그인 정보 있음) else (echo     아직 로그인 안 됨)
+where $PATH:codex >nul 2>&1
+if errorlevel 1 (
+    echo     확인 불가 - Codex 가 설치되어 있지 않음
+) else (
+    call codex login status >nul 2>&1 && echo     로그인 되어 있음 || echo     아직 로그인 안 됨
+)
 echo.
 echo [실행 모드 설정]
-if exist "%KITDATA%\mode.txt" (type "%KITDATA%\mode.txt") else (echo     아직 설정 안 됨 - 기본 파일수정)
+if defined KIT_SESSION_MODE (
+    echo     !KIT_SESSION_MODE!  ^(저장 못 함 - 이 창에서만 적용^)
+) else if exist "!KITDATA!\mode.txt" (
+    call :READ_MODE
+    echo     !RUNMODE!
+) else (
+    echo     아직 설정 안 됨 - 기본 파일수정
+)
 echo.
 echo [마지막 폴더 기억]
-if exist "%KITDATA%\lastdir.txt" (type "%KITDATA%\lastdir.txt") else (echo     기록 없음 - 현재 폴더 사용)
+set "MASKED="
+if exist "!KITDATA!\lastdir.txt" set /p MASKED=<"!KITDATA!\lastdir.txt"
+call :MASK
+if defined MASKED (echo     !MASKED!) else (echo     기록 없음 - 현재 폴더 사용)
 echo.
 echo [인터넷 연결]
 ping -n 1 api.openai.com >nul 2>&1 && echo     연결됨 || echo     확인 필요
 echo.
 echo ===================================
+exit /b 0
+
+REM 진단 결과를 남에게 붙여넣어도 사용자 이름이 드러나지 않게 가립니다.
+:MASK
+if defined MASKED set "MASKED=!MASKED:%USERPROFILE%=[내 폴더]!"
 exit /b 0
 
 REM ============================================================
@@ -596,7 +715,7 @@ echo ============================================
 echo.
 echo   Codex CLI 를 켜려면 Node.js 가 깔려 있어야 합니다.
 echo.
-where winget >nul 2>&1
+where $PATH:winget >nul 2>&1
 if not errorlevel 1 (
     echo   이 컴퓨터는 자동 설치를 시도할 수 있습니다.
     set "WG="
@@ -604,13 +723,20 @@ if not errorlevel 1 (
     if /i "!WG!"=="y" (
         echo.
         echo   설치 중... 권한 창이 뜨면 허용해 주세요.
-        winget install -e --id OpenJS.NodeJS.LTS --accept-source-agreements --accept-package-agreements
-        echo.
-        echo   설치가 끝나면 이 창을 닫았다가 다시 열어 주세요.
-        echo   ^(PATH 적용을 위해 재시작 필요^)
-        echo.
-        pause
-        exit /b 1
+        call winget install -e --id OpenJS.NodeJS.LTS --accept-source-agreements --accept-package-agreements
+        if not "!errorlevel!"=="0" (
+            echo.
+            echo   [X] 자동 설치가 끝까지 되지 않았습니다.
+            echo       이미 설치돼 있다면 이 창을 닫았다가 다시 열어 주세요.
+            echo.
+        ) else (
+            echo.
+            echo   설치가 끝나면 이 창을 닫았다가 다시 열어 주세요.
+            echo   ^(PATH 적용을 위해 재시작 필요^)
+            echo.
+            pause
+            exit /b 1
+        )
     )
 )
 echo   직접 설치 : https://nodejs.org/   ^(왼쪽 LTS 권장^)
