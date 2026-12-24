@@ -53,6 +53,8 @@
 
 ## 5. Menu at a Glance (current version)
 
+(The on-screen menu is in **Korean**; it is translated here.)
+
 ```
     /==================================\
     |      >>>   [  ENTER  ]   <<<      |
@@ -97,11 +99,11 @@
 
 | Mode | Meaning | When |
 |---|---|---|
-| **Edit files** (default) | AI can create/modify files **only inside the current folder** (never the rest of your PC) | When you want real output, e.g. "make a notepad app" |
+| **Edit files** (default) | AI can create/modify files in the **current folder and the temp folder** (with Codex's default settings; it can still **read** outside the folder) | When you want real output, e.g. "make a notepad app" |
 | **Read-only** | AI **never touches files** (reads only) | When you only want explanations, or want to be more conservative |
 
 - Change the mode anytime in menu **`5`**; once set, it's remembered.
-- If you start in a **personal folder (Desktop, Documents, etc.) with "Edit files"**, the kit asks for confirmation once.
+- With "Edit files", starting in a **personal folder (Desktop, Documents, Downloads, your user folder, OneDrive Desktop/Documents), a drive root or a Windows system folder** asks you to confirm, whichever way you start (Enter, `[2]`, first run). Only **Enter or `Y`** starts; any other key cancels.
 
 ## 7. Workflow (Overall Flow)
 
@@ -124,8 +126,8 @@
 | License | `LICENSE` (Apache-2.0) |
 | PDF documents | `*.pdf` of the docs above (same folder) |
 | **Kit settings** | `C:\Users\(you)\AppData\Local\codex-cli-one-click-kit\` (remembers mode & last folder) |
-| **Codex login info** | `C:\Users\(you)\.codex\` (asked separately on removal) |
-| Diagnosis result | `진단결과.txt` (this folder, created by menu `6`) |
+| **Codex login & settings** | `C:\Users\(you)\.codex\` (or your `CODEX_HOME` folder if you set one). **Not deleted on removal** |
+| Diagnosis result | `진단결과.txt` (this folder, created by menu `6`; your user folder path is masked as `[내 폴더]`) |
 
 ## 9. Common Commands
 
@@ -139,9 +141,9 @@
 | `codex --version` | Show installed version |
 | `codex logout` | Log out |
 | `codex --sandbox read-only` | Read-only (won't touch files) |
-| `codex --sandbox workspace-write` | Edit files only inside the current folder |
+| `codex --sandbox workspace-write` | Edit files only in the current folder and the temp folder |
 | `npm install -g @openai/codex@latest` | Update to latest (same as menu `4`) |
-| `npm uninstall -g @openai/codex` | Remove (same as menu `7`) |
+| `npm uninstall -g @openai/codex` | Remove the program (same as the removal step in menu `7`) |
 
 ## 10. Troubleshooting (Summary)
 
@@ -157,8 +159,10 @@
 
 ## 11. How to Remove
 
-- Menu **`7`** → type `y` → Codex is removed.
-- "Also delete login info (settings)?" → usually **`n`** (handy for next time).
+- Menu **`7`** → type `y` → the Codex **program** is removed.
+- Before removing, it asks whether to **log out**. `y` removes only the login (`codex logout`). Choose **`n`** if you will use it again.
+- **The kit does not delete your settings and history folder**, because other Codex apps may share it. To wipe it completely, check the folder shown on screen and delete it yourself.
+- The kit removes the npm installation. If a `codex` installed another way remains, it tells you.
 - To restore, reinstall via menu **`3`**.
 
 ## 12. Folder Structure
@@ -171,6 +175,7 @@ Codex-CLI_One-Click_Kit/
 ├─ 왕초보_시작_가이드.md            # Beginner step-by-step guide (Korean)
 ├─ Beginner_Guide_EN.md          # Beginner guide (English)
 ├─ 오류대처_명령어_치트시트.md       # Errors & commands quick reference
+├─ tests/launcher.tests.ps1      # Automated tests (for development)
 ├─ LICENSE                       # Apache License 2.0
 └─ *.pdf                         # PDF versions of the docs above
 ```
@@ -182,13 +187,16 @@ Codex-CLI_One-Click_Kit/
 - This kit requires **no environment variables to set up.** Just double-click.
 - Values the kit handles automatically:
   - It adds `%APPDATA%\npm` (npm global path) to `PATH` so the `codex` command is recognized.
-  - Settings are stored in `%LOCALAPPDATA%\codex-cli-one-click-kit\`, and login info in `%USERPROFILE%\.codex\`.
+  - It sets `NoDefaultCurrentDirectoryInExePath=1` so that look-alike programs placed in your working folder cannot run. (Note: inside Codex started this way, `cmd` needs `.\name` to run a program in the current folder.)
+  - Kit settings are stored in `%LOCALAPPDATA%\codex-cli-one-click-kit\`, and login info in `%USERPROFILE%\.codex\`.
+  - The kit never creates or changes `CODEX_HOME`. If you set it, both Codex and the kit use that folder.
 - (Optional) To use an **OpenAI API key** instead of account login, follow Codex's method (`codex login` or the `OPENAI_API_KEY` environment variable). **Never store an API key in this folder or any public location.**
 
 ## 14. Build · Test · Distribution
 
 - **Build:** None needed. It's a pure Windows batch script (`.bat`) — no compilation.
 - **Test:** Double-click `Codex-CLI_One-Click_Kit.bat` → if the menu appears and **Enter** starts Codex, it works. For an environment check, use menu **`6` (diagnose)**.
+- **Automated tests (for development):** `powershell -NoProfile -ExecutionPolicy Bypass -File tests\launcher.tests.ps1` — uses only fake `npm`/`codex` and temporary folders, so nothing is really installed or removed.
 - **Distribution:** Zip the whole folder and share it, or let people get it from the GitHub repo. The recipient just **unzips and double-clicks the `.bat`**. (The kit guides/installs Node.js and Codex.)
 
 ## 15. Security · Operations Notes
@@ -199,6 +207,17 @@ Codex-CLI_One-Click_Kit/
 - In folders with important data (Desktop, Documents, etc.), avoid "edit files" mode, or confirm once more when the kit's warning appears.
 - On first run, the **"Windows protected your PC (SmartScreen)"** warning is normal → `More info` → `Run anyway`.
 - Enable **two-factor authentication (MFA)** for login. On shared PCs, run `codex logout` when done.
+
+## 16. What Changed in v3.5
+
+- **Removal menu:** no longer deletes the whole settings folder; it only offers to log out.
+- **`CODEX_HOME`:** no longer overwritten. (This also fixes a case where Codex could fail to start on a new PC with no settings folder.)
+- **Security:** look-alike `codex`/`node`/`npm` files in the working folder no longer run.
+- **Folder names:** folders containing `( ) & % !` now start correctly.
+- **Warnings:** personal folders are checked on every start path.
+- **Diagnosis:** the report is now complete, and a failed removal is reported as failed.
+- **Mistyped keys:** unexpected input at a confirmation or mode question now takes the safe choice (cancel / read-only).
+- **New folder:** existing names and names such as `*` or `..` no longer start Codex somewhere else.
 
 ---
 

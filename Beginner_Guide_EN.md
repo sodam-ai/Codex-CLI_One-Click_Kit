@@ -27,6 +27,8 @@ It's okay if computers/AI are new to you. Just follow the steps below **exactly*
 - The kit checks things for you, and if Codex is missing it **helps install it** and then starts.
   - If it asks to install, press `y` → Enter.
 
+(The screen is in **Korean**; it is translated here.)
+
 ```
     /==================================\
     |      >>>   [  ENTER  ]   <<<      |
@@ -59,11 +61,11 @@ This kit has two modes. The current mode is shown next to "모드 :" (Mode) at t
 
 | Mode | What it means |
 |---|---|
-| **Edit files** (default) | The AI can create/modify files **only inside the current folder**. ("Make a notepad app" actually works.) It can **never** touch outside the folder or the rest of your PC. |
+| **Edit files** (default) | The AI can create/modify files in the **current folder and the temp folder**. ("Make a notepad app" actually works.) It can still **read** files elsewhere. |
 | **Read-only** | The AI **never touches files** and only reads. The most conservative option. |
 
 - To switch, use menu **`5` (Change mode)**. Once set, it's remembered.
-- If you start in a **personal folder** like Desktop or Documents with "Edit files", the kit asks **"continue?"** once more to keep you safe.
+- If you start in a **personal folder** like Desktop, Documents or Downloads (or a drive root or Windows folder) with "Edit files", the kit asks **"continue?"** once more to keep you safe.
 
 ---
 
@@ -97,7 +99,7 @@ This kit has two modes. The current mode is shown next to "모드 :" (Mode) at t
 → **Restart your PC**, then run again. (Your PC may need a moment to recognize the newly installed location.)
 
 **Q. I want to remove it.**
-→ Menu **`7`** → `y`. For "Also delete settings?", usually press **`n`** (handy next time). To restore, reinstall via menu `3`.
+→ Menu **`7`** → `y`. When asked whether to log out, press **`n`** if you will use it again. Your settings and history folder is not deleted. To restore, reinstall via menu `3`.
 
 **Q. I'm stuck on something.**
 → Press menu **`6` diagnose** and capture the screen — it makes finding the cause easy. Keep this kit's files **together in one folder** and don't move them apart.
@@ -132,7 +134,7 @@ This kit has two modes. The current mode is shown next to "모드 :" (Mode) at t
 | `codex --version` | Show installed version |
 | `codex logout` | Log out |
 | `codex --sandbox read-only` | Read-only (won't modify files) |
-| `codex --sandbox workspace-write` | Allow edits only inside the current folder |
+| `codex --sandbox workspace-write` | Allow edits only in the current folder and the temp folder |
 | `/help` | (while Codex is running) See available features |
 
 ---
